@@ -3,9 +3,11 @@ import type {
   CommentAuthor,
   CommentMessage,
   CommentThread,
+  CommentThreadStatus,
 } from '@repo/workspace';
+import type { CanvasVisibleRect } from '@/features/editor/core/stores/canvasViewportSize';
 import { cn } from '@repo/ui-kit/utils/cn';
-import { Comment, MoreHorizontal, X } from '@repo/ui-kit/icons';
+import { Check, Comment, MoreHorizontal, Undo, X } from '@repo/ui-kit/icons';
 import { CommentError, CommentInput, CommentTextarea } from './CommentComposer';
 import { CommentAvatar } from './CommentAvatar';
 import {
@@ -46,10 +48,10 @@ export function CommentThreadPopover({
   detached,
   left,
   top,
-  surfaceWidth,
-  surfaceHeight,
+  surface,
   handOff,
   focusReply = false,
+  onStatusChange,
   onReply,
   onEdit,
   onDelete,
@@ -61,11 +63,11 @@ export function CommentThreadPopover({
   detached: boolean;
   left: number;
   top: number;
-  surfaceWidth: number;
-  surfaceHeight: number;
+  surface: CanvasVisibleRect;
   handOff: CommentHandOffControl | null;
   /** Focus the reply field on open. */
   focusReply?: boolean;
+  onStatusChange(status: CommentThreadStatus): void;
   onReply(body: string): void;
   onEdit(messageId: string, body: string): void;
   onDelete(messageId: string): void;
@@ -81,15 +83,24 @@ export function CommentThreadPopover({
     }
   };
   // Beside the pin, kept on the surface where it can be.
-  const x = Math.max(8, Math.min(left + 16, surfaceWidth - WIDTH - 8));
-  const y = Math.max(8, Math.min(top - 36, surfaceHeight - 180));
+  const resolved = thread.status === 'resolved';
+  const StatusIcon = resolved ? Undo : Check;
+  const width = Math.min(WIDTH, Math.max(0, surface.width - 16));
+  const x = Math.max(
+    surface.x + 8,
+    Math.min(left + 40, surface.x + surface.width - width - 8),
+  );
+  const y = Math.max(
+    surface.y + 8,
+    Math.min(top - 36, surface.y + surface.height - 180),
+  );
   return (
     <div
       role='dialog'
       aria-label='Comment thread'
       ref={containWheel}
       className={cn(COMMENT_CARD_CLASS, 'flex max-h-[60vh] flex-col')}
-      style={{ ...COMMENT_CARD_STYLE, left: x, top: y, width: WIDTH }}
+      style={{ ...COMMENT_CARD_STYLE, left: x, top: y, width }}
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         containKeys(event);
@@ -126,6 +137,22 @@ export function CommentThreadPopover({
             </span>
           ) : null}
         </span>
+        {author ? (
+          <button
+            type='button'
+            aria-label={resolved ? 'Reopen thread' : 'Resolve thread'}
+            className={cn(
+              TOP_BAR_TEXT_BUTTON_CLASS_NAME,
+              'gap-1.5 text-app-label-muted',
+            )}
+            onClick={() =>
+              run(() => onStatusChange(resolved ? 'open' : 'resolved'))
+            }
+          >
+            <StatusIcon aria-hidden size={15} strokeWidth={1.5} />
+            {resolved ? 'Reopen' : 'Resolve'}
+          </button>
+        ) : null}
         <button
           type='button'
           className={cn(TOP_BAR_ICON_BUTTON_CLASS_NAME, 'text-app-label-muted')}
@@ -135,6 +162,24 @@ export function CommentThreadPopover({
           <X aria-hidden='true' size={16} strokeWidth={1.5} />
         </button>
       </header>
+      {resolved ? (
+        <div
+          role='status'
+          className='mx-3 mb-2 flex items-center gap-1.5 text-[12px] text-[var(--dashboard-text-secondary)]'
+        >
+          <Check aria-hidden size={14} />
+          <span className='truncate'>
+            {thread.resolvedBy
+              ? `Resolved by ${commentAuthorName(thread.resolvedBy)}`
+              : 'Resolved'}
+          </span>
+          {thread.resolvedAt !== undefined ? (
+            <span className='shrink-0 text-[var(--dashboard-text-tertiary)]'>
+              {commentTime(thread.resolvedAt)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       <ol className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 pt-1 pb-4'>
         {thread.messages.map((message) => (
           <Message
@@ -153,7 +198,7 @@ export function CommentThreadPopover({
         </div>
       ) : null}
       {author ? (
-        <div className='shrink-0 px-2 pb-2'>
+        <div hidden={resolved} className='shrink-0 px-2 pb-2'>
           <CommentInput
             label='Reply'
             placeholder='Reply'

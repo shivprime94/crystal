@@ -1,4 +1,5 @@
 import type { CommentThread } from '@repo/workspace';
+import { Check } from '@repo/ui-kit/icons';
 import { cn } from '@repo/ui-kit/utils/cn';
 import { CommentAvatar } from './CommentAvatar';
 import { commentAuthorName } from './commentCopy';
@@ -25,10 +26,11 @@ export function CommentPin({
   const author = first?.author ?? thread.createdBy;
   const replies = thread.messages.length - 1;
   const name = commentAuthorName(author);
+  const resolved = thread.status === 'resolved';
   return (
     <button
       type='button'
-      aria-label={`Comment by ${name}${replies > 0 ? `, ${replies} ${replies === 1 ? 'reply' : 'replies'}` : ''}`}
+      aria-label={`${resolved ? 'Resolved comment' : 'Comment'} by ${name}${replies > 0 ? `, ${replies} ${replies === 1 ? 'reply' : 'replies'}` : ''}`}
       aria-pressed={active}
       data-comment-pin={thread.id}
       onPointerDown={(event) => event.stopPropagation()}
@@ -48,6 +50,14 @@ export function CommentPin({
       }}
     >
       <CommentAvatar author={author} />
+      {resolved ? (
+        <span
+          aria-hidden
+          className='absolute top-0 left-5 flex size-3.5 items-center justify-center rounded-full bg-[var(--dashboard-inverse)] text-[var(--dashboard-on-inverse)]'
+        >
+          <Check size={10} strokeWidth={2} />
+        </span>
+      ) : null}
       {/* The preview: no width until hovered, then the first message. */}
       <span
         className={cn(

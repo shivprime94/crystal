@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { Eye, EyeOff } from '@repo/ui-kit/icons';
+import { cn } from '@repo/ui-kit/utils/cn';
 import type { CommentThread, WorkspaceDoc } from '@repo/workspace';
 import { useStore } from 'zustand';
 import { useActiveTool } from '@/features/editor/core/hooks';
@@ -16,6 +19,12 @@ import {
 import { CommentPin } from './CommentPin';
 import { CommentComposer } from './CommentComposer';
 import { CommentThreadPopover } from './CommentThreadPopover';
+import {
+  COMMENT_CARD_CLASS,
+  COMMENT_CARD_STYLE,
+  COMMENT_GHOST_BUTTON,
+} from './commentSurface';
+import { containKeys } from './containComments';
 import { useCommentHandOff } from '../core/useCommentHandOff';
 import { observeFeature } from '@/features/product-analytics/core/observe';
 
@@ -48,6 +57,7 @@ function CommentSurface({
   active: boolean;
 }) {
   const canvas = useCommentCanvas();
+  const [showResolved, setShowResolved] = useState(false);
   const ui = useCommentUi();
   const author = useCommentAuthor();
   const threads = useComments(canvas.pageId);
@@ -68,9 +78,15 @@ function CommentSurface({
   const { graph, pageId } = canvas;
   if (!graph || !pageId) return null;
 
-  // Resolving is not offered; a thread resolved elsewhere stays out of view.
+  const resolvedCount = active
+    ? threads.filter((thread) => thread.status === 'resolved').length
+    : 0;
+  const { visible } = canvas;
   const shown = threads.filter(
-    (thread) => thread.id === open?.id || thread.status === 'open',
+    (thread) =>
+      thread.id === open?.id ||
+      thread.status === 'open' ||
+      (active && showResolved),
   );
 
   return (
@@ -125,6 +141,43 @@ function CommentSurface({
           />
         );
       })}
+      {resolvedCount > 0 ? (
+        <div
+          className={cn(COMMENT_CARD_CLASS, 'p-1')}
+          style={{
+            ...COMMENT_CARD_STYLE,
+            top: visible.y + 12,
+            left: visible.x + visible.width / 2,
+            transform: 'translateX(-50%)',
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={containKeys}
+        >
+          <button
+            type='button'
+            aria-pressed={showResolved}
+            aria-label='Show resolved'
+            className={cn(
+              COMMENT_GHOST_BUTTON,
+              'whitespace-nowrap aria-pressed:bg-[var(--dashboard-control)]',
+            )}
+            onClick={() => {
+              if (showResolved && open?.status === 'resolved') ui.close();
+              setShowResolved(!showResolved);
+            }}
+          >
+            {showResolved ? (
+              <Eye aria-hidden size={15} />
+            ) : (
+              <EyeOff aria-hidden size={15} />
+            )}
+            Show resolved
+            <span className='tabular-nums text-[var(--dashboard-text-tertiary)]'>
+              {resolvedCount}
+            </span>
+          </button>
+        </div>
+      ) : null}
       {draft ? (
         <CommentComposer
           left={canvas.toSurface(draft.world).x}
@@ -184,10 +237,14 @@ function OpenThread({
       detached={at.detached}
       left={at.x}
       top={at.y}
-      surfaceWidth={canvas.width}
-      surfaceHeight={canvas.height}
+      surface={canvas.visible}
       handOff={handOff}
       focusReply={focusReply}
+      onStatusChange={(status) => {
+        if (!author) return;
+        doc.comments.setStatus(thread.id, status, author);
+        if (status === 'resolved') ui.close();
+      }}
       onReply={(body) => {
         if (!author) return;
         doc.comments.reply(thread.id, { body, author });

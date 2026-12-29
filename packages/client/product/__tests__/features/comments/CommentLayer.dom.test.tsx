@@ -167,9 +167,76 @@ describe('CommentLayer', () => {
       'Hello',
       'On it',
     ]);
-    expect(
-      within(thread).queryByRole('button', { name: /resolve/i }),
-    ).toBeNull();
+  });
+
+  it('resolves and reopens another author’s thread with the keyboard', async () => {
+    const { doc, page, view } = await open();
+    const id = point(doc, page.id, 200, 200, OTHER);
+    act(() => useToolStore.getState().setTool('comment'));
+    const user = userEvent.setup();
+    const button = (name: string) => screen.getByRole('button', { name });
+    await user.click(button('Comment by Olga'));
+    button('Resolve thread').focus();
+    await user.keyboard('{Enter}');
+    expect(doc.comments.getThread(id)).toMatchObject({
+      status: 'resolved',
+      resolvedBy: DEVICE_COMMENT_AUTHOR,
+      resolvedAt: expect.any(Number),
+    });
+    expect(pins(view.container)).toHaveLength(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const toggle = button('Show resolved');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.focus();
+    await user.keyboard(' ');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    await user.click(button('Resolved comment by Olga'));
+    expect(screen.getByRole('status').textContent).toContain('Resolved by You');
+    button('Reopen thread').focus();
+    await user.keyboard('{Enter}');
+    expect(doc.comments.getThread(id)?.status).toBe('open');
+    expect(doc.comments.getThread(id)?.resolvedBy).toBeUndefined();
+    expect(doc.comments.getThread(id)?.resolvedAt).toBeUndefined();
+    expect(button('Comment by Olga')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows resolved pins only with the comment tool and can hide them again', async () => {
+    const { doc, page, state, view } = await open();
+    const id = point(doc, page.id, 275, 130);
+    const pane = { x: 220, y: 80, width: 450, height: 400 };
+    act(() => {
+      state.viewportSize.getState().setVisible(pane, pane);
+      doc.comments.setStatus(id, 'resolved', OTHER);
+      useToolStore.getState().setTool('comment');
+    });
+    const user = userEvent.setup();
+    const toggle = screen.getByRole('button', { name: 'Show resolved' });
+    await user.click(toggle);
+    expect(pins(view.container)).toHaveLength(1);
+    await user.click(toggle);
+    expect(pins(view.container)).toHaveLength(0);
+    await user.click(toggle);
+    act(() => useToolStore.getState().setTool('move'));
+    expect(pins(view.container)).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Show resolved' })).toBeNull();
+  });
+
+  it('keeps the thread open when a status change fails', async () => {
+    const { doc, page } = await open();
+    const id = point(doc, page.id, 200, 200, OTHER);
+    act(() => useToolStore.getState().setTool('comment'));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Comment by Olga' }));
+    vi.spyOn(doc.comments, 'setStatus').mockImplementationOnce(() => {
+      throw new Error('Write failed');
+    });
+    await user.click(screen.getByRole('button', { name: 'Resolve thread' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      "Couldn't save the comment.",
+    );
+    expect(doc.comments.getThread(id)?.status).toBe('open');
   });
 
   it('the author edits and deletes their own message from its menu', async () => {
@@ -331,6 +398,8 @@ describe('CommentLayer', () => {
   it('someone who cannot edit the file reads threads but gets no writing controls', async () => {
     const { doc, page, view } = await open();
     point(doc, page.id, 200, 200, OTHER);
+    const resolved = point(doc, page.id, 350, 350);
+    doc.comments.setStatus(resolved, 'resolved', OTHER);
     const unbind = bindWorkspaceEditAuthority(
       doc,
       createLocalWorkspaceEditAuthority(doc),
@@ -348,6 +417,20 @@ describe('CommentLayer', () => {
       expect(screen.queryByRole('textbox', { name: 'Reply' })).toBeNull();
       expect(
         screen.queryByRole('button', { name: 'Message actions' }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Resolve thread' }),
+      ).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      await user.click(screen.getByRole('button', { name: 'Show resolved' }));
+      await user.click(
+        screen.getByRole('button', { name: 'Resolved comment by You' }),
+      );
+      expect(screen.getByRole('status').textContent).toContain(
+        'Resolved by Olga',
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Reopen thread' }),
       ).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Close' }));
       await user.pointer({
