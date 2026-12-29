@@ -21,6 +21,7 @@ export const EDITOR_STORAGE_KEYS = {
   chatRecovery: 'chatRecovery',
   designApprovalMode: 'designApprovalMode',
   designAuthoringMode: 'designAuthoringMode',
+  layerAnnotation: 'layerAnnotation:v1',
   sidebarView: 'sidebarView',
   sidebarWidth: 'panel:sidebar:width',
   sidebarTasksWidth: 'panel:sidebar:tasks:width',
