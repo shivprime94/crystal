@@ -4,6 +4,10 @@ import type { SceneGraph } from '@repo/engine/scene';
 import type { Point } from '@repo/engine/geometry';
 import type { CommentThread, WorkspaceDoc } from '@repo/workspace';
 import { useCanvasSession } from '@/features/editor/core/workspace/CanvasSessionContext';
+import {
+  getCanvasVisibleRect,
+  type CanvasVisibleRect,
+} from '@/features/editor/core/stores/canvasViewportSize';
 import { useSceneDependencyRevision } from '@/features/editor/core/hooks/sceneDependencies';
 
 /** The canvas view comments are drawn over: its page, graph and screen mapping. */
@@ -14,6 +18,7 @@ export interface CommentCanvas {
   /** The surface's size, in CSS px. */
   readonly width: number;
   readonly height: number;
+  readonly visible: CanvasVisibleRect;
   /** A world point → px within the canvas surface. */
   toSurface(world: Point): Point;
   /** A client (window) point → world. */
@@ -32,10 +37,8 @@ export function useCommentCanvas(): CommentCanvas {
   const x = useStore(ports.viewport, (state) => state.x);
   const y = useStore(ports.viewport, (state) => state.y);
   const scale = useStore(ports.viewport, (state) => state.scale);
-  const originX = useStore(ports.viewportSize, (state) => state.originX);
-  const originY = useStore(ports.viewportSize, (state) => state.originY);
-  const width = useStore(ports.viewportSize, (state) => state.width);
-  const height = useStore(ports.viewportSize, (state) => state.height);
+  const viewport = useStore(ports.viewportSize);
+  const { originX, originY, width, height } = viewport;
   return useMemo(
     () => ({
       viewId: session.descriptor.viewId,
@@ -43,6 +46,7 @@ export function useCommentCanvas(): CommentCanvas {
       graph,
       width,
       height,
+      visible: getCanvasVisibleRect({ getState: () => viewport }),
       toSurface: (world) => ({
         x: world.x * scale + x - originX,
         y: world.y * scale + y - originY,
@@ -52,7 +56,19 @@ export function useCommentCanvas(): CommentCanvas {
         y: (clientY - y) / scale,
       }),
     }),
-    [session, pageId, graph, x, y, scale, originX, originY, width, height],
+    [
+      session,
+      pageId,
+      graph,
+      x,
+      y,
+      scale,
+      viewport,
+      originX,
+      originY,
+      width,
+      height,
+    ],
   );
 }
 
