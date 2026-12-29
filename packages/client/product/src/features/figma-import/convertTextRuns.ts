@@ -57,6 +57,29 @@ function mergeRunStyle(
   return merged as TextStyleSource;
 }
 
+function readFontVariations(raw: unknown, warn: () => void) {
+  const result: { weight?: number; italic?: boolean } = {};
+  if (raw === undefined) return result;
+  if (!Array.isArray(raw)) {
+    warn();
+    return result;
+  }
+  for (const entry of raw) {
+    const { axis, value } = entry ?? {};
+    if (
+      axis === 'wght' &&
+      Number.isInteger(value) &&
+      value >= 1 &&
+      value <= 1000
+    )
+      result.weight = value;
+    else if (axis === 'ital' && (value === 0 || value === 1))
+      result.italic = value === 1;
+    else warn();
+  }
+  return result;
+}
+
 /**
  * Group a `.fig` text node's characters into per-run styled paragraphs.
  *
@@ -75,7 +98,6 @@ function mergeRunStyle(
  * Never-silent (routes through the lossy-report `push`):
  *  - `characterStyleIDs.length !== characters.length` → fall back to base-only
  *    runs + a `mixed-text` warning (a corrupt array can't be trusted).
- *  - a per-run `fontVariations` (variable-font axes) crystal doesn't model → warn.
  *  - a substituted font on any run → surfaced once per family by `buildRunMarks`.
  */
 export function buildStyledParagraphs(
@@ -91,7 +113,24 @@ export function buildStyledParagraphs(
 
   // Shared across every run so a family is reported at most once per node.
   const seenFontSubs = new Set<string>();
-  const baseMarks = buildRunMarks(node, { push, seenFontSubs });
+  let warnedVariations = false;
+  const warnVariations = () => {
+    if (warnedVariations) return;
+    warnedVariations = true;
+    push?.(
+      'Mixed text',
+      'Some font variations could not be imported. Only whole-number weights and upright or italic styles are supported.',
+    );
+  };
+  const baseVariations = readFontVariations(
+    node.fontVariations,
+    warnVariations,
+  );
+  const baseMarks = buildRunMarks(node, {
+    push,
+    seenFontSubs,
+    variations: baseVariations,
+  });
 
   const asPlainParagraphs = (): TextDocParagraph[] =>
     segments.map((seg) => ({
@@ -119,19 +158,6 @@ export function buildStyledParagraphs(
     return asPlainParagraphs();
   }
 
-  // Never-silent: variable-font axis overrides per run aren't modeled (glyph
-  // marks carry weight/style, not arbitrary axes).
-  if (
-    overrideTable.some(
-      (o) => Array.isArray(o.fontVariations) && o.fontVariations.length > 0,
-    )
-  ) {
-    push?.(
-      'Mixed text',
-      'per-run font variations (variable-font axes) are not preserved',
-    );
-  }
-
   const overrideByStyleID = new Map<number, FigmaTextStyleOverride>();
   for (const ov of overrideTable) {
     if (typeof ov.styleID === 'number') overrideByStyleID.set(ov.styleID, ov);
@@ -156,6 +182,10 @@ export function buildStyledParagraphs(
       ? buildRunMarks(mergeRunStyle(node, override), {
           push,
           seenFontSubs,
+          variations: {
+            ...(override.fontName ? {} : baseVariations),
+            ...readFontVariations(override.fontVariations, warnVariations),
+          },
           includeFills: override.fillPaints !== undefined,
           resolveImage,
         })
