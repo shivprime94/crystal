@@ -42,6 +42,7 @@ export const EDITOR_STORAGE_KEYS = {
   editorChrome: 'editorChrome',
   /** User-defined frame sizes shown in the "Create Frame" inspector's Custom group. */
   customFramePresets: 'customFramePresets',
+  readyForDev: 'readyForDev:v1',
   /** Collapsed page groups, keyed by workspace id then group id. */
   pageGroupCollapse: 'pageGroupCollapse',
   /**

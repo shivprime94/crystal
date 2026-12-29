@@ -30,6 +30,7 @@ export function EditorCanvas({ children }: { children?: ReactNode }) {
         <CanvasContextMenu.AutoLayoutItem />
         <CanvasContextMenu.LayerOrderItems />
         <CanvasContextMenu.ExportItem />
+        <CanvasContextMenu.ReadyForDevMenu />
         <CanvasContextMenu.SelectSameSeparator />
         <CanvasContextMenu.SelectAllWithSameFillItem />
         <CanvasContextMenu.SelectAllWithSameStrokeItem />
