@@ -409,6 +409,53 @@ function getDoc(node: ReturnType<typeof convertText>): DocBlock {
 }
 
 describe('convertText: mixed per-run styles reach the PM fragment', () => {
+  it('maps weight and italic axes to editable marks on just their runs', () => {
+    const push = vi.fn();
+    const node = makeNode({
+      fontName: {
+        family: 'Inter',
+        style: 'Bold Italic',
+        postscript: 'Inter-BoldItalic',
+      },
+      fontVariations: [{ axis: 'wght', value: 580 }],
+      textData: {
+        characters: 'abc',
+        characterStyleIDs: [0, 1, 2],
+        styleOverrideTable: [
+          {
+            styleID: 1,
+            fontVariations: [
+              { axis: 'wght', value: 650 },
+              { axis: 'ital', value: 0 },
+            ],
+          },
+          {
+            styleID: 2,
+            fontName: {
+              family: 'Inter',
+              style: 'Regular',
+              postscript: 'Inter-Regular',
+            },
+            fontVariations: [{ axis: 'ital', value: 1 }],
+          },
+        ],
+      },
+    });
+    const runs = getParagraph(convertText(node, push)).content!;
+    expect(
+      runs.map((run) => [
+        run.text,
+        findMark(run.marks!, 'fontWeight')?.value,
+        findMark(run.marks!, 'fontStyle')?.value,
+      ]),
+    ).toEqual([
+      ['a', 580, 'italic'],
+      ['b', 650, 'normal'],
+      ['c', 400, 'italic'],
+    ]);
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('produces a paragraph with two runs carrying distinct weights', () => {
     const node = makeNode({
       textData: {

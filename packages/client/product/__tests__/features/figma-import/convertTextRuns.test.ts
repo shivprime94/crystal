@@ -194,16 +194,39 @@ describe('buildStyledParagraphs: fallback + never-silent', () => {
     );
   });
 
-  it('warns once when a run carries font variations (variable-font axes) it cannot model', () => {
+  it('keeps supported axes and warns once for unsupported or invalid values', () => {
     const push = vi.fn();
     const node = makeNode({
-      characters: 'ab',
-      characterStyleIDs: [0, 1],
+      characters: 'abc',
+      characterStyleIDs: [1, 2, 1],
       styleOverrideTable: [
-        { styleID: 1, fontVariations: [{ axis: 'wght', value: 650 }] },
+        {
+          styleID: 1,
+          fontVariations: [
+            { axis: 'wght', value: 650 },
+            { axis: 'wdth', value: 75 },
+          ],
+        },
+        {
+          styleID: 2,
+          fontName: BOLD,
+          fontVariations: [
+            null,
+            { axis: 'ital', value: 0.5 },
+            { axis: 'wght', value: NaN },
+            { axis: 'wght', value: 1001 },
+          ],
+        },
       ],
     });
-    buildStyledParagraphs(node, push);
+    const [para] = buildStyledParagraphs(node, push);
+    expect(
+      para?.runs.map((run) => markValue(run.marks as RunMark[], 'fontWeight')),
+    ).toEqual([650, 700, 650]);
+    expect(markValue(para!.runs[1]!.marks as RunMark[], 'fontStyle')).toBe(
+      'normal',
+    );
+    expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith(
       'Mixed text',
       expect.stringContaining('font variations'),

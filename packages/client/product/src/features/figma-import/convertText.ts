@@ -12,6 +12,7 @@ import {
   DEFAULT_TEXT_FONT_SIZE,
   normalizeTextMaxLines,
   parseFontStyleName,
+  type FontStyleName,
   type LineMeta,
   type TextComponent,
   type LineHeightValue,
@@ -274,6 +275,7 @@ export interface TextStyleSource {
 }
 
 export interface BuildRunMarksOptions {
+  variations?: Partial<FontStyleName>;
   includeFills?: boolean;
   resolveImage?: (paint: FigmaPaint) => string | null;
   push?: PushWarning;
@@ -321,9 +323,9 @@ export function buildRunMarks(
   // Italic lives in the same style string as the weight ("Bold Italic"); the
   // engine carries it as a separate `fontStyle` mark, so an italic run must
   // set it explicitly or it paints upright.
-  const { weight: fontWeight, italic } = parseFontStyleName(
-    source.fontName?.style ?? '',
-  );
+  const named = parseFontStyleName(source.fontName?.style ?? '');
+  const fontWeight = opts.variations?.weight ?? named.weight;
+  const italic = opts.variations?.italic ?? named.italic;
   const fontStyle = italic ? 'italic' : 'normal';
   const lineHeight = convertLineHeight(source.lineHeight);
   const letterSpacing = convertLetterSpacing(source.letterSpacing);
