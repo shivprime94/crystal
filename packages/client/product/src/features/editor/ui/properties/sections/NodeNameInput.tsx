@@ -30,6 +30,7 @@ import { PROPERTY_TARGET } from '../propertyTargets';
 import { useEditSelection } from '../hooks/useEditSelection';
 import { createSetPropertyIntent } from '@repo/engine/operations';
 import { InstanceOptionsMenu } from '../instance-menu';
+import { LayerAnnotationAction } from './LayerAnnotationAction';
 
 /** What heads the inspector of one layer: its type and name, and the component actions. */
 export function NodeNameInput({
@@ -56,6 +57,9 @@ export function NodeNameInput({
       actions={
         <>
           {rootInstance && <InstanceOptionsMenu targets={[resolved.target]} />}
+          {resolved.target.kind === 'node' && (
+            <LayerAnnotationAction nodeId={resolved.target.nodeId} />
+          )}
           {resolved.target.kind === 'node' && (
             <ComponentToggle
               nodeId={resolved.target.nodeId as NodeId}
