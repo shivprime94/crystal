@@ -15,6 +15,7 @@ import type {
 } from './parseFigFile';
 import type { FigmaTreeNode } from './buildTree';
 import { convertTransform } from './convertTransform';
+import { convertMasks } from './convertMasks';
 import {
   convertFills,
   convertStrokes,
@@ -868,7 +869,7 @@ function processNode(
       y: parentWorldOffset.y + transform.y,
     };
     const flattenStart = allNodes.length;
-    for (const child of childrenTree) {
+    for (const child of convertMasks(childrenTree, nc, push)) {
       processNode(
         child,
         node.id,
@@ -982,7 +983,7 @@ export function convertFigmaTree(
 
   // Pass 1: build engine nodes, register Figma guids against engine ids,
   // synthetically wrap standalone COMPONENT/SYMBOL in a ComponentSet.
-  for (const child of canvasChildren) {
+  for (const child of convertMasks(canvasChildren, undefined, push)) {
     const id = processNode(
       child,
       null,
