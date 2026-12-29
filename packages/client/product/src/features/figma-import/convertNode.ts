@@ -40,6 +40,7 @@ import {
   instanceComponentGuid,
 } from './resolveInstances';
 import { establishImportedComponentIdentity } from './establishImportedComponentIdentity';
+import { recoverBooleanSources } from './recoverBooleanSources';
 import {
   applyComponentPropertyRefs,
   applyComponentPropertyDefs,
@@ -551,6 +552,7 @@ function processNode(
   currentCanvasGuids: Set<string>,
   flattenChain: Set<string>,
   push: PushWarning,
+  booleanSources?: Map<BaseNode, FigmaTreeNode>,
 ): string | null {
   const nc = treeNode.node;
   const nodeType = mapNodeType(treeNode.type, nc, treeNode.children.length > 0);
@@ -581,6 +583,8 @@ function processNode(
   // Override id and set metadata
   node.id = generateId();
   node.name = nc.name ?? nodeType;
+  if (treeNode.type === 'BOOLEAN_OPERATION' && treeNode.children.length)
+    booleanSources?.set(node, treeNode);
 
   // Node-scoped warning pusher: attaches this node's id to every loss recorded
   // by the per-component converters below.
@@ -883,6 +887,7 @@ function processNode(
         currentCanvasGuids,
         childFlattenChain,
         push,
+        figmaType === 'INSTANCE' ? undefined : booleanSources,
       );
     }
     if (flattenedInstance) {
@@ -974,6 +979,7 @@ export function convertFigmaTree(
   push: PushWarning = () => {},
   images: ImageSources = figImageSources(zipImages, blobs, encodeImageDataUrl),
 ): ConvertResult {
+  const booleanSources = new Map<BaseNode, FigmaTreeNode>();
   const nodes: BaseNode[] = [];
   const rootIds: string[] = [];
   const guidMap = new Map<string, string>();
@@ -997,6 +1003,7 @@ export function convertFigmaTree(
       currentCanvasGuids,
       new Set(),
       push,
+      booleanSources,
     );
     if (id) {
       rootIds.push(id);
@@ -1017,6 +1024,14 @@ export function convertFigmaTree(
       rootIds.push(node.id);
     }
   }
+
+  recoverBooleanSources(
+    booleanSources,
+    { nodes, rootIds },
+    (group, warn) =>
+      convertFigmaTree([group], blobs, new Map(), new Map(), warn),
+    push,
+  );
 
   // Pass 2: resolve INSTANCE.componentSetId/variantId by walking
   // from the variant up to its enclosing ComponentSet.
