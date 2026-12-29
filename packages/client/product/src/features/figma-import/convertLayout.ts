@@ -266,14 +266,10 @@ export function convertLayout(
 ): FlexLayout | null {
   const mode = nc.layoutMode ?? nc.stackMode;
   if (mode === undefined || mode === 'NONE') return null;
-  // Grid is part of current Figma Design, but this implementation milestone
-  // deliberately authors only the shared Flex model. Leaving flexLayout null
-  // keeps the imported frame and every child's snapshot transform intact;
-  // treating Grid as an invalid enum would reject the entire .fig document.
   if (mode === 'GRID') {
     push?.(
       'Figma Grid Auto Layout',
-      'Grid is not supported by the current Flex importer; snapshot geometry was retained as a regular frame',
+      'This grid could not be represented by wrapping rows. Its layers kept their positions in a regular frame.',
     );
     return null;
   }

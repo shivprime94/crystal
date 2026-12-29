@@ -6,6 +6,7 @@ import {
 } from '@repo/engine/nodes';
 import {
   DEFAULT_FLEX_ITEM_LAYOUT,
+  inferSnapshotAutoLayout,
   MAX_FLEX_MAGNITUDE,
   resolveCurrentLayoutBox,
   resolveTransformedFlowReservation,
@@ -34,6 +35,7 @@ export type FigmaAutoLayoutNormalizationInput =
   | {
       readonly kind: 'figma-source';
       readonly nodeChange: NodeChange;
+      readonly container?: BaseNode;
       readonly children: readonly BaseNode[];
       readonly sourceByNodeId?: ReadonlyMap<string, NodeChange>;
     }
@@ -284,6 +286,45 @@ function mainReservation(
     : { start: reservation.y, size: reservation.height };
 }
 
+function inferGridRows(
+  container: BaseNode,
+  children: readonly BaseNode[],
+  sources?: ReadonlyMap<string, NodeChange>,
+): NormalizedFigmaAutoLayout | null {
+  if (children.length < 3) return null;
+  const { width, height } = children[0]!.components.transform;
+  if (!(width > 0 && height > 0)) return null;
+  for (const child of children) {
+    const cell = child.components.transform;
+    const source = sources?.get(child.id);
+    if (
+      !child.components.appearance.visible ||
+      (source?.layoutPositioning ?? source?.stackPositioning) === 'ABSOLUTE' ||
+      cell.rotation ||
+      cell.skew ||
+      Math.abs(cell.width - width) > EPSILON ||
+      Math.abs(cell.height - height) > EPSILON
+    )
+      return null;
+  }
+  const rows = inferSnapshotAutoLayout(container, children, 'horizontal');
+  if (
+    !rows?.layout.wrap ||
+    rows.flowIds.length !== children.length ||
+    rows.childOrder.some((id, i) => id !== children[i]!.id) ||
+    (rows.layout.counterAxis.gap ?? 0) < 0 ||
+    Object.values(rows.layout.padding).some((value) => value < 0)
+  )
+    return null;
+  return {
+    flexLayout: {
+      ...rows.layout,
+      sizing: { horizontal: 'fixed', vertical: 'hug' },
+    },
+    childLayoutPatches: rows.items,
+  };
+}
+
 /** Source-specific Figma compatibility ends here, before current scene state. */
 export function normalizeFigmaAutoLayout(
   input: FigmaAutoLayoutNormalizationInput,
@@ -294,6 +335,16 @@ export function normalizeFigmaAutoLayout(
   }
 
   const { nodeChange: source, children, sourceByNodeId } = input;
+  if ((source.layoutMode ?? source.stackMode) === 'GRID' && input.container) {
+    const rows = inferGridRows(input.container, children, sourceByNodeId);
+    if (rows) {
+      push?.(
+        'Figma Grid Auto Layout',
+        'The grid became wrapping rows with fixed cell sizes. Resizing the frame changes the column count.',
+      );
+      return rows;
+    }
+  }
   const converted = convertLayout(source, push);
   if (!converted) return null;
   const layout: FlexLayout = {
