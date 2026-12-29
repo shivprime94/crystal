@@ -11,7 +11,7 @@ export function crystalFileName(workspaceName: string): string {
   return safeFileName(workspaceName, '.crystal', 'Untitled');
 }
 
-async function packOpenDocument(doc: WorkspaceDoc): Promise<Uint8Array> {
+export async function packOpenDocument(doc: WorkspaceDoc): Promise<Uint8Array> {
   await doc.flushPersistence();
   await awaitWorkspaceActionsIdle(doc);
   await doc.flushPersistence();
