@@ -121,6 +121,7 @@ export {
 } from './design-document/workspaceUpdateParts';
 export { CommentStore, COMMENTS_ORIGIN } from './comments/CommentStore';
 export {
+  COMMENT_REACTIONS,
   CommentValidationError,
   MAX_COMMENT_BODY_LENGTH,
   type CommentAnchor,
@@ -128,6 +129,8 @@ export {
   type CommentHandoff,
   type CommentHandoffStatus,
   type CommentMessage,
+  type CommentReaction,
+  type CommentReactionEmoji,
   type CommentThread,
   type CommentThreadStatus,
   type CommentValidationCode,

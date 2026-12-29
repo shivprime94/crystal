@@ -202,6 +202,10 @@ function OpenThread({
         doc.comments.deleteMessage(thread.id, messageId, author);
         if (first) ui.close();
       }}
+      onReact={(messageId, emoji) => {
+        if (author?.kind === 'person')
+          doc.comments.toggleReaction(thread.id, messageId, emoji, author);
+      }}
       onClose={ui.close}
     />
   );

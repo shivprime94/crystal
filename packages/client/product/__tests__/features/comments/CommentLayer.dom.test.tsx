@@ -195,6 +195,80 @@ describe('CommentLayer', () => {
     expect(screen.getByText('Message deleted')).toBeTruthy();
   });
 
+  it('reacts to individual messages with the keyboard and toggles only the current person', async () => {
+    const { doc, page } = await open();
+    const id = point(doc, page.id, 200, 200, OTHER);
+    const first = doc.comments.getThread(id)!.messages[0]!.id;
+    doc.comments.reply(id, { body: 'On it', author: DEVICE_COMMENT_AUTHOR });
+    doc.comments.toggleReaction(id, first, '👍', OTHER);
+    act(() => useToolStore.getState().setTool('comment'));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /Comment by Olga/ }));
+    const root = within(
+      screen.getByRole('group', { name: 'Reactions to message by Olga' }),
+    );
+    const trigger = root.getByRole('button', { name: 'Add reaction' });
+    trigger.focus();
+    await user.keyboard('{Enter}{Tab}');
+    expect(document.activeElement).toBe(
+      root.getByRole('button', { name: 'Thumbs up' }),
+    );
+    await user.keyboard(' ');
+    expect(document.activeElement).toBe(trigger);
+    const combined = root.getByRole('button', { name: /Thumbs up, 2/ });
+    expect(combined.getAttribute('aria-pressed')).toBe('true');
+    await user.click(combined);
+    expect(
+      root
+        .getByRole('button', { name: 'Thumbs up, 1 — Olga' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+    const reply = within(
+      screen.getByRole('group', { name: 'Reactions to message by You' }),
+    );
+    await user.click(reply.getByRole('button', { name: 'Add reaction' }));
+    await user.click(reply.getByRole('button', { name: 'Heart' }));
+    expect(doc.comments.getThread(id)!.messages[1]!.reactions).toEqual([
+      { emoji: '❤️', authors: [DEVICE_COMMENT_AUTHOR] },
+    ]);
+    await user.click(reply.getByRole('button', { name: 'Heart, 1 — You' }));
+    expect(doc.comments.getThread(id)!.messages[1]!.reactions).toBeUndefined();
+    await user.click(trigger);
+    await user.keyboard('{Tab}{Escape}');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(trigger);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows reaction counts without write controls when access becomes read-only', async () => {
+    const { doc, page } = await open();
+    const id = point(doc, page.id, 200, 200, OTHER);
+    const first = doc.comments.getThread(id)!.messages[0]!.id;
+    doc.comments.toggleReaction(id, first, '👍', OTHER);
+    const unbind = bindWorkspaceEditAuthority(
+      doc,
+      createLocalWorkspaceEditAuthority(doc),
+    );
+    try {
+      act(() => useToolStore.getState().setTool('comment'));
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: /Comment by Olga/ }));
+      await user.click(screen.getByRole('button', { name: 'Add reaction' }));
+      act(() => retireLocalWorkspaceEditAuthority(doc));
+      expect(screen.queryByRole('button', { name: 'Add reaction' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Thumbs up/ })).toBeNull();
+      expect(
+        screen.getByRole('img', { name: 'Thumbs up, 1 — Olga' }),
+      ).toBeTruthy();
+      expect(() =>
+        doc.comments.toggleReaction(id, first, '👍', DEVICE_COMMENT_AUTHOR),
+      ).toThrow();
+    } finally {
+      unbind();
+    }
+  });
+
   it('pins follow the viewport', async () => {
     const { doc, page, state, view } = await open();
     point(doc, page.id, 100, 50);
