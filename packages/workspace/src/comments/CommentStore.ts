@@ -1,6 +1,7 @@
 import * as Y from 'yjs';
 import { generateId } from '@repo/shared';
 import {
+  COMMENT_REACTIONS,
   CommentValidationError,
   MAX_COMMENT_BODY_LENGTH,
   type CommentAnchor,
@@ -8,6 +9,8 @@ import {
   type CommentHandoff,
   type CommentHandoffStatus,
   type CommentMessage,
+  type CommentReaction,
+  type CommentReactionEmoji,
   type CommentThread,
   type CommentThreadStatus,
 } from './commentTypes';
@@ -156,6 +159,25 @@ export class CommentStore {
     });
   }
 
+  toggleReaction(
+    threadId: string,
+    messageId: string,
+    emoji: CommentReactionEmoji,
+    by: CommentAuthor,
+  ): void {
+    const author = authorValue(by);
+    if (author.kind !== 'person' || !COMMENT_REACTIONS.includes(emoji))
+      throw missing('Invalid comment reaction.');
+    const message = this.requireMessage(threadId, messageId);
+    if (message.get('deleted') === true)
+      throw missing('This message was deleted.');
+    const key = reactionKey(emoji, author.accountId);
+    this.transact(() => {
+      if (message.has(key)) message.delete(key);
+      else message.set(key, author);
+    });
+  }
+
   /**
    * Deleting a thread's first message deletes the thread; deleting a reply
    * leaves it in place, emptied, so the conversation keeps its shape.
@@ -171,6 +193,9 @@ export class CommentStore {
       message.set('deleted', true);
       message.set('body', '');
       message.delete('handoff');
+      for (const reaction of readReactions(message))
+        for (const author of reaction.authors)
+          message.delete(reactionKey(reaction.emoji, author.accountId));
     });
   }
 
@@ -387,6 +412,39 @@ function readHandoff(value: unknown): CommentHandoff | null {
   };
 }
 
+function reactionKey(emoji: CommentReactionEmoji, accountId: string): string {
+  return `reaction:${emoji}:${accountId}`;
+}
+
+function readReactions(message: Y.Map<unknown>): CommentReaction[] {
+  const groups = new Map<
+    CommentReactionEmoji,
+    Extract<CommentAuthor, { kind: 'person' }>[]
+  >();
+  for (const [key, value] of message) {
+    if (!key.startsWith('reaction:')) continue;
+    const author = readAuthor(value);
+    if (author?.kind !== 'person') continue;
+    const emoji = COMMENT_REACTIONS.find(
+      (candidate) => key === reactionKey(candidate, author.accountId),
+    );
+    if (!emoji) continue;
+    const authors = groups.get(emoji);
+    if (authors) authors.push(author);
+    else groups.set(emoji, [author]);
+  }
+  const reactions: CommentReaction[] = [];
+  for (const emoji of COMMENT_REACTIONS) {
+    const authors = groups.get(emoji);
+    if (!authors) continue;
+    authors.sort((a, b) =>
+      a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0,
+    );
+    reactions.push({ emoji, authors });
+  }
+  return reactions;
+}
+
 function readMessage(id: string, value: unknown): CommentMessage | null {
   if (!(value instanceof Y.Map)) return null;
   const author = readAuthor(value.get('author'));
@@ -396,6 +454,7 @@ function readMessage(id: string, value: unknown): CommentMessage | null {
     return null;
   const editedAt = value.get('editedAt');
   const deleted = value.get('deleted') === true;
+  const reactions = deleted ? [] : readReactions(value);
   const handoff = readHandoff(value.get('handoff'));
   return {
     id,
@@ -404,6 +463,7 @@ function readMessage(id: string, value: unknown): CommentMessage | null {
     createdAt,
     ...(isFiniteNumber(editedAt) ? { editedAt } : {}),
     ...(deleted ? { deleted: true as const } : {}),
+    ...(reactions.length ? { reactions } : {}),
     ...(handoff && !deleted ? { handoff } : {}),
   };
 }

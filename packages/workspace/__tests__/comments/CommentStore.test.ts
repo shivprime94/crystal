@@ -128,6 +128,109 @@ describe('CommentStore', () => {
     ).toBe('missing');
   });
 
+  it('merges first reactions per account and emoji, even across offline edits and reload', async () => {
+    const a = await open('comment-reactions-a');
+    const b = await open('comment-reactions-b');
+    const id = a.comments.createThread({
+      anchor: POINT('p'),
+      body: 'Adjust',
+      author: ANA,
+    });
+    const messageId = a.comments.getThread(id)!.messages[0]!.id;
+    expect(a.comments.getThread(id)!.messages[0]!.reactions).toBeUndefined();
+    Y.applyUpdate(b.ydoc, Y.encodeStateAsUpdate(a.ydoc));
+    const sync = () => {
+      Y.applyUpdate(a.ydoc, Y.encodeStateAsUpdate(b.ydoc));
+      Y.applyUpdate(b.ydoc, Y.encodeStateAsUpdate(a.ydoc));
+      expect(a.comments.getThread(id)).toEqual(b.comments.getThread(id));
+    };
+    const before = a.undo.peekUndoLabel();
+    a.comments.toggleReaction(id, messageId, '👍', ANA);
+    b.comments.toggleReaction(id, messageId, '👍', BOB);
+    b.comments.toggleReaction(id, messageId, '🎉', BOB);
+    a.comments.toggleReaction(id, messageId, '🎉', BOB);
+    sync();
+    expect(a.comments.getThread(id)!.messages[0]!.reactions).toEqual([
+      { emoji: '👍', authors: [ANA, BOB] },
+      { emoji: '🎉', authors: [BOB] },
+    ]);
+    a.comments.toggleReaction(id, messageId, '👍', {
+      kind: 'person',
+      accountId: 'ana',
+      name: 'New display name',
+    });
+    expect(a.undo.peekUndoLabel()).toBe(before);
+    b.comments.editMessage(id, messageId, 'Adjusted', ANA);
+    sync();
+    const reopened = await WorkspaceTesting.openFromUpdate(
+      { workspaceId: 'comment-reactions-reopen' },
+      Y.encodeStateAsUpdate(a.ydoc),
+    );
+    opened.push(reopened);
+    expect(reopened.comments.getThread(id)!.messages[0]).toMatchObject({
+      body: 'Adjusted',
+      reactions: [
+        { emoji: '👍', authors: [BOB] },
+        { emoji: '🎉', authors: [BOB] },
+      ],
+    });
+  });
+
+  it('keeps deleted replies empty despite a late reaction and rejects invalid writes', async () => {
+    const a = await open('comment-reactions-deleted');
+    const b = await open('comment-reactions-late');
+    const id = a.comments.createThread({
+      anchor: POINT('p'),
+      body: 'Review',
+      author: ANA,
+    });
+    const reply = a.comments.reply(id, { body: 'Done', author: BOB });
+    const react = () => a.comments.toggleReaction(id, reply, '❤️', ANA);
+    expect(() =>
+      a.comments.toggleReaction(id, reply, '❤️', { kind: 'agent' }),
+    ).toThrow(CommentValidationError);
+    const removeGuard = a.installLocalMutationGuard(() => {
+      throw new Error('Read only');
+    });
+    try {
+      expect(react).toThrow('Read only');
+    } finally {
+      removeGuard();
+    }
+    expect(a.comments.getThread(id)!.messages[1]!.reactions).toBeUndefined();
+    react();
+    Y.applyUpdate(b.ydoc, Y.encodeStateAsUpdate(a.ydoc));
+    a.comments.deleteMessage(id, reply, BOB);
+    b.comments.toggleReaction(id, reply, '🎉', BOB);
+    Y.applyUpdate(a.ydoc, Y.encodeStateAsUpdate(b.ydoc));
+    expect(a.comments.getThread(id)!.messages[1]!.reactions).toBeUndefined();
+    expect(react).toThrow(CommentValidationError);
+  });
+
+  it('ignores malformed or unknown peer reactions while retaining the message and its extra fields', async () => {
+    const doc = await open('comment-reactions-peer');
+    const id = doc.comments.createThread({
+      anchor: POINT('p'),
+      body: 'Hello',
+      author: ANA,
+    });
+    const messageId = doc.comments.getThread(id)!.messages[0]!.id;
+    const thread = doc.ydoc.getMap<Y.Map<unknown>>('comments').get(id)!;
+    const messages = thread.get('messages') as Y.Map<Y.Map<unknown>>;
+    const message = messages.get(messageId)!;
+    message.set('reaction:👍:wrong-account', BOB);
+    message.set('reaction:future:bob', BOB);
+    message.set('reaction:🎉:bob', { kind: 'agent' });
+    expect(doc.comments.getThread(id)!.messages[0]!.reactions).toBeUndefined();
+    doc.comments.toggleReaction(id, messageId, '👀', ANA);
+    expect(doc.comments.getThread(id)!.messages[0]!.reactions).toEqual([
+      { emoji: '👀', authors: [ANA] },
+    ]);
+    expect(message.get('reaction:future:bob')).toEqual(BOB);
+    doc.comments.toggleReaction(id, messageId, '👀', ANA);
+    expect(doc.comments.getThread(id)!.messages[0]!.reactions).toBeUndefined();
+  });
+
   it('rejects empty and over-long bodies', async () => {
     const doc = await open('comments-validate');
     const create = (body: string) => () =>

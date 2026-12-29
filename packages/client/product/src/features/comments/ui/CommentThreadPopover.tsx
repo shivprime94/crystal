@@ -14,6 +14,10 @@ import {
   commentTime,
 } from './commentCopy';
 import { ContextMenu } from '@repo/ui-kit/overlays';
+import {
+  CommentReactions,
+  type MessageReactionHandler,
+} from './CommentReactions';
 import { containKeys, containWheel } from './containComments';
 import {
   COMMENT_CARD_CLASS,
@@ -54,6 +58,7 @@ export function CommentThreadPopover({
   onEdit,
   onDelete,
   onClose,
+  onReact,
 }: {
   thread: CommentThread;
   /** The viewer as an author; `null` when they cannot write. */
@@ -70,6 +75,7 @@ export function CommentThreadPopover({
   onEdit(messageId: string, body: string): void;
   onDelete(messageId: string): void;
   onClose(): void;
+  onReact: MessageReactionHandler;
 }) {
   const [error, setError] = useState<string | null>(null);
   const run = (fn: () => void) => {
@@ -141,6 +147,8 @@ export function CommentThreadPopover({
             key={message.id}
             message={message}
             own={author !== null && isOwn(message, author)}
+            viewer={author}
+            onReact={(messageId, emoji) => run(() => onReact(messageId, emoji))}
             handOff={handOff}
             onEdit={(body) => run(() => onEdit(message.id, body))}
             onDelete={() => run(() => onDelete(message.id))}
@@ -171,12 +179,16 @@ export function CommentThreadPopover({
 function Message({
   message,
   own,
+  viewer,
+  onReact,
   handOff,
   onEdit,
   onDelete,
 }: {
   message: CommentMessage;
   own: boolean;
+  viewer: CommentAuthor | null;
+  onReact: MessageReactionHandler;
   handOff: CommentHandOffControl | null;
   onEdit(body: string): void;
   onDelete(): void;
@@ -265,6 +277,13 @@ function Message({
         )}
         {message.handoff ? (
           <HandOffStatus message={message} handOff={handOff} />
+        ) : null}
+        {draft === null && !message.deleted ? (
+          <CommentReactions
+            message={message}
+            viewer={viewer}
+            onReact={onReact}
+          />
         ) : null}
       </div>
     </li>

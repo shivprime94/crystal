@@ -41,6 +41,14 @@ export interface CommentHandoff {
   readonly status: CommentHandoffStatus;
 }
 
+export const COMMENT_REACTIONS = ['👍', '❤️', '🎉', '😂', '👀', '✅'] as const;
+export type CommentReactionEmoji = (typeof COMMENT_REACTIONS)[number];
+
+export interface CommentReaction {
+  readonly emoji: CommentReactionEmoji;
+  readonly authors: readonly Extract<CommentAuthor, { kind: 'person' }>[];
+}
+
 export interface CommentMessage {
   readonly id: string;
   readonly author: CommentAuthor;
@@ -48,6 +56,7 @@ export interface CommentMessage {
   readonly createdAt: number;
   readonly editedAt?: number;
   readonly deleted?: true;
+  readonly reactions?: readonly CommentReaction[];
   readonly handoff?: CommentHandoff;
 }
 
