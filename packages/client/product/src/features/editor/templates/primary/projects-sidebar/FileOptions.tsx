@@ -1,4 +1,13 @@
-import { Download, File, MoreHorizontal, Pencil } from '@repo/ui-kit/icons';
+import { useState } from 'react';
+import {
+  Clock,
+  Download,
+  File,
+  MoreHorizontal,
+  Pencil,
+} from '@repo/ui-kit/icons';
+import { useLocalVersionHistory } from '@/features/local-library/versions/useLocalVersions';
+import { VersionHistoryDialog } from '@/features/local-library/versions/VersionHistoryDialog';
 import { ContextMenu } from '@repo/ui-kit/overlays';
 import type { WorkspaceDoc } from '@repo/workspace';
 import { HEADER_ICON_BUTTON_CLASS_NAME } from '@/shared/app-shell/controls/headerButton';
@@ -15,6 +24,8 @@ export function FileOptions({
   onRename: () => void;
 }) {
   const { showPages, exportFile } = useFileActions(doc, name);
+  const history = useLocalVersionHistory(doc);
+  const [historyOpen, setHistoryOpen] = useState(false);
   return (
     <ContextMenu>
       <ContextMenu.ButtonTrigger
@@ -36,6 +47,14 @@ export function FileOptions({
         >
           Rename file
         </ContextMenu.Item>
+        {history ? (
+          <ContextMenu.Item
+            icon={<Clock strokeWidth={1.5} />}
+            onSelect={() => setHistoryOpen(true)}
+          >
+            Version history…
+          </ContextMenu.Item>
+        ) : null}
         <ContextMenu.Item
           icon={<Download strokeWidth={1.5} />}
           onSelect={exportFile}
@@ -43,6 +62,13 @@ export function FileOptions({
           Export .crystal
         </ContextMenu.Item>
       </ContextMenu.Content>
+      {history && historyOpen ? (
+        <VersionHistoryDialog
+          key={history.key}
+          history={history}
+          onClose={() => setHistoryOpen(false)}
+        />
+      ) : null}
     </ContextMenu>
   );
 }
