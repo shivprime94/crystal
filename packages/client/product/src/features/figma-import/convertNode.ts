@@ -913,6 +913,7 @@ function processNode(
         {
           kind: 'figma-source',
           nodeChange: nc,
+          container: node,
           children: directChildren,
           sourceByNodeId: ncMap,
         },
