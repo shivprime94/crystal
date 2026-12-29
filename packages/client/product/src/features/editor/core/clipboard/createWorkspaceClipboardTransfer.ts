@@ -34,6 +34,7 @@ import { materializeClipboardComponents } from './materializeClipboardComponents
 import {
   freezeClipboardSource,
   frozenClipboardWorkspace,
+  usesClipboardTokens,
   type FrozenClipboardSource,
 } from './frozenClipboardSource';
 import {
@@ -297,28 +298,78 @@ export function createWorkspaceClipboardTransfer(
         doc,
         getTextLayoutMetrics?.() ?? null,
       );
-      const { resources, programs, preparedFonts } =
-        await captured.prepareResources(doc);
-      return {
-        items: programs.items,
-        stageResources: () => {
-          stageProgramDefinitions(doc, programs.upserts);
-          // Preparation can await fonts; another action can change the registry
-          // before commit. Validate inside the actual target atomic too.
-          const missing = captured.missingResources(
-            doc,
-            captured.isForeign(doc)
-              ? resources
-              : {
-                  ...resources,
-                  fonts: captured.fontsFor(doc).map((font) => font.resource),
-                },
-          );
-          if (captured.isForeign(doc)) assertPreparedFonts(preparedFonts);
-          if (missing.images.length > 0 || missing.fonts.length > 0)
-            doc.stageBinaryResourcesForAtomic(missing);
-        },
-      };
+      return prepareTransfer(doc, captured);
+    },
+  };
+}
+
+export async function prepareComponentTransfer(
+  source: WorkspaceDoc,
+  destination: WorkspaceDoc,
+  forest: readonly BaseNode[][],
+) {
+  const nodes = forest.flat();
+  const text = createClipboardTextReader();
+  const uses = clipboardResourceUses(nodes, text);
+  for (const node of nodes) {
+    if (
+      usesClipboardTokens(node, text) ||
+      node.components.themeOverrides ||
+      node.components.instanceOverrides?.properties.some(
+        ({ property }) =>
+          property.kind === 'text-field' && fontFields.has(property.field),
+      )
+    )
+      throw new Error('Component depends on file-specific styles');
+    for (const id of text.imageKeys(node)) uses.imageIds.add(id);
+  }
+  const programs = capturePrograms(source, nodes);
+  if (programs.length !== new Set(referencedProgramIds(nodes)).size)
+    throw new Error('Missing component program');
+  const snapshot = new WorkspaceClipboardSnapshot(
+    clipboardWorkspaceKey(source),
+    forest.map((tree) => ({
+      kind: 'subtree',
+      rootId: tree[0]!.id,
+      nodes: tree,
+      destinationParentId: null,
+    })),
+    captureResources(source, uses),
+    getWorkspaceDocumentImageReader(source) ??
+      createWorkspaceDocumentImageReader(source),
+    programs,
+  );
+  const prepared = await prepareTransfer(destination, snapshot);
+  return {
+    nodes: subtreeNodes(prepared.items),
+    stageResources: prepared.stageResources,
+  };
+}
+
+async function prepareTransfer(
+  doc: WorkspaceDoc,
+  captured: WorkspaceClipboardSnapshot,
+) {
+  const { resources, programs, preparedFonts } =
+    await captured.prepareResources(doc);
+  return {
+    items: programs.items,
+    stageResources: () => {
+      stageProgramDefinitions(doc, programs.upserts);
+      // Preparation can await fonts; another action can change the registry
+      // before commit. Validate inside the actual target atomic too.
+      const missing = captured.missingResources(
+        doc,
+        captured.isForeign(doc)
+          ? resources
+          : {
+              ...resources,
+              fonts: captured.fontsFor(doc).map((font) => font.resource),
+            },
+      );
+      if (captured.isForeign(doc)) assertPreparedFonts(preparedFonts);
+      if (missing.images.length > 0 || missing.fonts.length > 0)
+        doc.stageBinaryResourcesForAtomic(missing);
     },
   };
 }

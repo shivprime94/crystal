@@ -224,7 +224,7 @@ function captureRemovedSources(
   return result;
 }
 
-function usesClipboardTokens(
+export function usesClipboardTokens(
   { components }: BaseNode,
   text: ClipboardTextReader,
 ): boolean {

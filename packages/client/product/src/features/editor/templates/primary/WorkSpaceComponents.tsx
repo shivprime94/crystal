@@ -22,6 +22,8 @@ import {
 } from '../../core/hooks/useCanvasState';
 import { hasComponent } from '@repo/engine/nodes';
 import { ComponentsBrowser } from '../../ui/components-panel/ComponentsBrowser';
+import { LocalComponentsDialog } from '../../ui/components-panel/LocalComponentsDialog';
+import { useLocalComponentLibrary } from '../../core/hooks/useLocalComponents';
 
 /** Shown when a component is dropped on a shared folder, until sharing exists. */
 export const SHARING_UNAVAILABLE_NOTICE =
@@ -42,6 +44,8 @@ export function WorkSpaceComponents({
 }) {
   const doc = useWorkspaceDoc();
   const entries = useDocumentComponents();
+  const library = useLocalComponentLibrary(doc);
+  const [browsing, setBrowsing] = useState(false);
   const [query, setQuery] = useState('');
   const localFolders = useComponentFolders(doc.id);
   const tree = useMemo(
@@ -78,6 +82,7 @@ export function WorkSpaceComponents({
         activeComponentIds={activeComponentIds}
         query={query}
         onQueryChange={setQuery}
+        onBrowseLocal={library ? () => setBrowsing(true) : undefined}
         onReveal={(entry) => {
           if (!revealComponent(doc, entry.componentSetId))
             notify('This component no longer exists');
@@ -150,6 +155,13 @@ export function WorkSpaceComponents({
           }
         }}
       />
+      {browsing && library ? (
+        <LocalComponentsDialog
+          key={library.key}
+          library={library}
+          onClose={() => setBrowsing(false)}
+        />
+      ) : null}
     </div>
   );
 }
