@@ -10,6 +10,7 @@ import {
   type WorkspaceDoc,
 } from '@repo/workspace';
 import { saveFile } from '@/platform/saveFile';
+import { runBackgroundTask } from '@/shared/background/runBackgroundTask';
 import { TOKEN_GEOMETRY_PROPAGATION } from '@/features/editor/core/tokens/tokenGeometryPropagation';
 import {
   classifyTokenFile,
@@ -49,6 +50,27 @@ export type ReadTokenFileResult =
 
 /** Parse and classify a picked file. Nothing is written. */
 export async function readTokenFile(file: File): Promise<ReadTokenFileResult> {
+  if (/\.fig$/i.test(file.name)) {
+    try {
+      const { assertFigInputSize } =
+        await import('@/features/figma-import/parseFigFile');
+      assertFigInputSize(file.size);
+      const { readFigVariablesTask } =
+        await import('@/features/figma-import/background/readFigVariables');
+      const bytes = await file.arrayBuffer();
+      const result = await runBackgroundTask(readFigVariablesTask, bytes, {
+        transfer: [bytes],
+      });
+      return result.ok
+        ? { ok: true, fileName: file.name, file: result }
+        : { ok: false, error: `${file.name}: ${result.error}` };
+    } catch {
+      return {
+        ok: false,
+        error: `Could not read color variables from ${file.name}.`,
+      };
+    }
+  }
   let json: unknown;
   try {
     json = JSON.parse(await file.text());
@@ -107,7 +129,7 @@ export function previewTokenImport(
     counts: countTokenImport(file),
     append: check(append),
     replace: check(replace),
-    notices: notices.map(diagnosticMessage),
+    notices: [...(file.notices ?? []), ...notices.map(diagnosticMessage)],
   };
 }
 

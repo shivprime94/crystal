@@ -1,5 +1,6 @@
 import { prepareCrystalImportTask } from '@/features/crystal-file/background/prepareCrystalImport';
 import { convertFigFileTask } from '@/features/figma-import/background/convertFigFile';
+import { readFigVariablesTask } from '@/features/figma-import/background/readFigVariables';
 import { parsePenpotFileTask } from '@/features/penpot-import/background/parsePenpotFile';
 import { convertImageTask } from '@/shared/images/convertImageTask';
 import { convertCapturedPageTask } from '@/features/web-import/background/convertCapturedPage';
@@ -13,6 +14,7 @@ export const BACKGROUND_TASKS: readonly BackgroundTask<
 >[] = [
   convertCapturedPageTask,
   convertFigFileTask,
+  readFigVariablesTask,
   convertImageTask,
   prepareCrystalImportTask,
   parsePenpotFileTask,

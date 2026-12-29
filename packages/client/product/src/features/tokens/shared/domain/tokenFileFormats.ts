@@ -8,7 +8,8 @@ import { generateId } from '@repo/shared';
 import type { TokenSetStatus } from '@repo/engine/tokens';
 import { countNoun } from '@/shared/utils/countNoun';
 
-export type TokenFileKind = 'native' | 'standard' | 'dtcg' | 'tokens-studio';
+export type TokenFileKind =
+  'native' | 'standard' | 'dtcg' | 'tokens-studio' | 'figma';
 
 export type ClassifiedTokenFile =
   | {
@@ -16,6 +17,7 @@ export type ClassifiedTokenFile =
       readonly kind: TokenFileKind;
       readonly format: 'native' | 'standard';
       readonly input: unknown;
+      readonly notices?: readonly string[];
     }
   | { readonly ok: false; readonly error: string };
 

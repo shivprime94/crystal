@@ -78,7 +78,7 @@ const CURRENT_LAYOUT_FIXTURE_SCHEMA = `
   message Message { NodeChange[] nodeChanges = 1; }
 `;
 
-function figKiwiArchive(chunks: readonly Uint8Array[]): Uint8Array {
+export function figKiwiArchive(chunks: readonly Uint8Array[]): Uint8Array {
   const prelude = new TextEncoder().encode('fig-kiwi');
   const headerLength = prelude.length + 4;
   const length =

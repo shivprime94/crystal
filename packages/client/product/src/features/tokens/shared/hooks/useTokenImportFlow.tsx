@@ -48,6 +48,7 @@ export function useTokenImportFlow(): TokenImportFlow {
             extensions: ['json', 'tokens'],
             mediaTypes: ['application/json'],
           },
+          { label: 'Figma color variables', extensions: ['fig'] },
         ],
       });
       if (!files) return;
