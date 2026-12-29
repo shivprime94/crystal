@@ -4,6 +4,8 @@ import { notifyRetryableFailure } from '@/shared/notifyFailure';
 import { RotateCw } from '@repo/ui-kit/icons';
 import { useWorkspaceDoc } from '@/features/editor/core/workspace/WorkspaceDocContext';
 import { importJob, subscribeImportJobs } from '../core/importJobs';
+import { importReport } from '../core/importReport';
+import { ImportReportButton } from './ImportReportButton';
 
 /**
  * An import into the open file that failed, shown on its canvas with a retry.
@@ -15,7 +17,11 @@ export function ImportJobNotice() {
   const job = useSyncExternalStore(subscribeImportJobs, () =>
     importJob(doc.id),
   );
-  if (!job || job.status === 'importing') return null;
+  if (!job) {
+    const report = importReport(doc);
+    return report ? <ImportReportButton key={doc.id} report={report} /> : null;
+  }
+  if (job.status === 'importing') return null;
   return (
     <ImportFailure key={doc.id} documentId={doc.id} message={job.message} />
   );
