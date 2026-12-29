@@ -25,6 +25,7 @@ import {
   hasSizeLimit,
 } from './SizeLimitInputs';
 import { TransformInputs } from './TransformInputs';
+import { RadialRepeatSection } from './RadialRepeatSection';
 
 /**
  * The Layout section, present for every node, under the row that aligns it:
@@ -153,6 +154,11 @@ export function LayoutSection({
         {hostsAutoLayout && <AutoLayoutSection selection={selection} />}
         {hasAutoLayout && <LayoutFlags selection={selection} />}
       </Properties.Section>
+      {graph &&
+        selection.targets.length === 1 &&
+        selection.targets[0].target.kind === 'node' && (
+          <RadialRepeatSection graph={graph} node={selection.targets[0].node} />
+        )}
     </>
   );
 }
