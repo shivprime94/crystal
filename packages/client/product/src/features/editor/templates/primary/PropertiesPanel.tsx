@@ -39,6 +39,7 @@ import { usePropertyPanelSelection } from '@/features/editor/ui/properties/hooks
 import { PropertyDecisionBoundary } from '@/features/editor/ui/properties/PropertyDecisionBoundary';
 import { PROPERTY_TARGET } from '@/features/editor/ui/properties/propertyTargets';
 import { SelectionColorsSection } from '@/features/editor/ui/properties/sections/SelectionColorsSection';
+import { LayerCssSection } from '@/features/editor/ui/properties/sections/LayerCssSection';
 
 /**
  * What the inspector's card holds: its sections, 12px apart with no lines between
@@ -274,6 +275,7 @@ function SelectionInspector({
           <ExportSection selection={selection} />
         </PropertyDecisionBoundary>
       )}
+      {singleTarget && <LayerCssSection node={singleTarget.node} />}
     </>
   );
 }
