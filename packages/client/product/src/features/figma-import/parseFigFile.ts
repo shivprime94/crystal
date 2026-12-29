@@ -335,6 +335,9 @@ export interface FigmaNodeChange {
   textDecoration?: string; // 'NONE' | 'UNDERLINE' | 'STRIKETHROUGH'
   textCase?: string; // 'ORIGINAL' | 'UPPER' | 'LOWER' | 'TITLE' | 'SMALL_CAPS' | 'SMALL_CAPS_FORCED'
   frameMaskDisabled?: boolean;
+  mask?: boolean;
+  maskType?: string;
+  maskIsOutline?: boolean;
   // Auto-layout (stack) fields
   stackMode?: string;
   /** Current Plugin/REST-shaped aliases also emitted by some `.fig` schemas. */
