@@ -32,7 +32,7 @@ import { convertLayoutGrids } from './convertLayoutGrids';
 import { convertVectorPath } from './convertPath';
 import { decodeVectorCommands } from './decodeVectorCommands';
 import { convertEndpoints } from './convertEndpoints';
-import { convertExportSettings } from './convertExportSettings';
+import { applyExportSettings } from './convertExportSettings';
 import { wrapVariantInComponentSet } from '@/features/editor/core/operations/component-nodes/wrapVariantInComponentSet';
 import {
   resolveInstances,
@@ -808,13 +808,6 @@ function processNode(
     }
   }
 
-  // Export settings: attach on ANY node type (a designer can mark any layer
-  // for export). Data-only: never rendered; backs the future export panel.
-  const exportSettings = convertExportSettings(nc, pushForNode);
-  if (exportSettings.length > 0) {
-    node.components.exportSettings = { settings: exportSettings };
-  }
-
   // Explicit component roles. INSTANCE is resolved in Pass 2.
   const figmaType = treeNode.type;
   if (figmaType === 'COMPONENT_SET') {
@@ -1032,6 +1025,7 @@ export function convertFigmaTree(
   applyComponentPropertyRefs(nodes, ncMap, push);
   applyComponentPropertyDefs(nodes, ncMap, guidMap, push);
   applyComponentPropertyAssignments(nodes, ncMap, guidMap, push);
+  applyExportSettings(nodes, ncMap, push);
 
   return { nodes, rootIds };
 }
