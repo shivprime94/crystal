@@ -44,18 +44,18 @@ export function convertedFileImport(
         : 'conversion-failed',
     write: async (doc, ir, signal, { untouchedPages }) => {
       try {
-        await finalizeSourceImport(doc, ir, {
+        const result = await finalizeSourceImport(doc, ir, {
           label: spec.label,
           // Pages the user touched are kept as they are; the rest are added.
           intoPages: untouchedPages,
           slices: abortableWriteSlices(signal),
         });
+        return result.warnings;
       } catch (error) {
         if (error instanceof SourceImportValidationError)
           throw spec.invalidDesign(error);
         throw error;
       }
-      return ir.warnings;
     },
   };
 }

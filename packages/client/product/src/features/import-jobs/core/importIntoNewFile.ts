@@ -2,7 +2,7 @@
  * Import a file (a `.fig`, a `.penpot`, a `.crystal`) into a brand-new
  * workspace through the shared import path (`startImportJob`): the file opens
  * at once on its loading surface while the input is read in the background
- * and written in. Warnings are never shown, only counted (`import.warning`).
+ * and written in.
  * An importer is a small spec: read the input (`prepare`), then write it.
  */
 import type { ImportSource } from '@repo/api-contracts';
@@ -16,6 +16,7 @@ import {
 } from '@/features/workspace-catalog';
 import { handOffToEditor } from '@/features/workspace-runtime/documentHandoff';
 import type { FailureAt } from './reportImportFailure';
+import { attachImportReport } from './importReport';
 import {
   startImportJob,
   type FillAttempt,
@@ -56,7 +57,7 @@ export interface NewFileImportResult {
   readonly committed?: CommittedWorkspace;
   /** The new workspace to navigate to. */
   readonly workspaceId: string;
-  /** Always empty: the content arrives later, and its warnings go to analytics. */
+  /** Always empty because the content arrives later. */
   readonly warnings: readonly never[];
   /** Release the held warm doc if the user abandons the import before opening it. */
   readonly dispose: () => void;
@@ -66,13 +67,14 @@ export async function importIntoNewFile<Prepared>(
   spec: NewFileImport<Prepared>,
   deps: ImportIntoNewFileDeps,
 ): Promise<NewFileImportResult> {
+  const pending: { warnings?: readonly ImportWarning[] } = {};
   const started = await startImportJob(
     {
       source: spec.source,
       workspaceName: spec.workspaceName,
       admit: spec.admit,
       holdsFile: true,
-      fill: (attempt) => fill(spec, attempt),
+      fill: (attempt) => fill(spec, attempt, pending),
     },
     deps,
   );
@@ -82,6 +84,7 @@ export async function importIntoNewFile<Prepared>(
 async function fill<Prepared>(
   spec: NewFileImport<Prepared>,
   attempt: FillAttempt,
+  pending: { warnings?: readonly ImportWarning[] },
 ): Promise<void> {
   const { documents, signal, reached } = attempt;
   reached(attempt.hasLanded ? null : () => 'open-failed');
@@ -99,12 +102,15 @@ async function fill<Prepared>(
         untouchedPages: attempt.untouchedPages(opened.doc),
       });
       attempt.landed();
+      if (spec.source === 'figma') pending.warnings = warnings;
       observeWarnings(spec.source, warnings);
       // Saving what landed can fail; a retry saves it again, never rewrites it.
       reached(null);
     }
     signal.throwIfAborted();
     await opened.doc.flushPersistence();
+    signal.throwIfAborted();
+    if (pending.warnings) attachImportReport(opened.doc, pending.warnings);
     // The editor opens on the file next: keep it loaded until the editor holds it.
     handOffToEditor(opened, documents.lifetime);
     handedOff = true;

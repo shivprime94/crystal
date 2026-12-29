@@ -8,6 +8,7 @@ import {
   type NewFileImport,
 } from '@/features/import-jobs/core/importIntoNewFile';
 import { importJob } from '@/features/import-jobs/core/importJobs';
+import { importReport } from '@/features/import-jobs/core/importReport';
 import { claimDocumentHandoff } from '@/features/workspace-runtime/documentHandoff';
 import { fakeDocuments } from '../_fakeDocuments';
 import {
@@ -122,7 +123,6 @@ describe('importIntoNewFile', () => {
     );
     expect(await frameName(result.workspaceId)).toBe('Hero');
     expect(succeeded()).toHaveLength(1);
-    // Warnings are counted, never shown.
     expect(tracked).toContainEqual(
       expect.objectContaining({
         type: 'import.warning',
@@ -279,6 +279,7 @@ describe('importIntoNewFile', () => {
     // Saving what landed failed, not the import.
     expect(tracked.filter((data) => data.type === 'import.failed')).toEqual([]);
     const flushesBeforeRetry = flushes;
+    expect(importReport(docs[0]!)).toBeUndefined();
     const failed = importJob(result.workspaceId);
     if (failed?.status === 'failed') failed.retry();
     await vi.waitFor(() =>
@@ -289,6 +290,10 @@ describe('importIntoNewFile', () => {
     expect(flushes).toBeGreaterThan(flushesBeforeRetry);
     expect(closes).toHaveLength(2);
     expect(closes[1]).not.toHaveBeenCalled();
+    expect(importReport(docs[1]!)?.warnings).toEqual([
+      { feature: 'Blend mode', reason: 'replaced' },
+    ]);
+    expect(JSON.stringify(tracked)).not.toContain('replaced');
     expect(succeeded()).toHaveLength(1);
     claimDocumentHandoff(docs[1]!);
     expect(closes[1]).toHaveBeenCalledOnce();
