@@ -45,6 +45,7 @@ export interface ComponentsBrowserProps
   /** Component sets selected on the canvas. */
   readonly activeComponentIds: ReadonlySet<string>;
   readonly query: string;
+  onBrowseLocal?(): void;
   onQueryChange(query: string): void;
 }
 
@@ -67,8 +68,7 @@ interface TreeContext extends ComponentItemActions, ComponentFolderActions {
 /**
  * The Components panel: the file as the first group (its folders and
  * components as rows under its name, rows in the page strip's states) then a
- * Shared group whose two rows are always there, so a component can be dragged
- * into them. Structure only: the template supplies the tree and the actions.
+ * Shared group. The template supplies the tree and the actions.
  */
 export function ComponentsBrowser({
   tree,
@@ -78,6 +78,7 @@ export function ComponentsBrowser({
   activeComponentIds,
   query,
   onQueryChange,
+  onBrowseLocal,
   ...actions
 }: ComponentsBrowserProps) {
   // Folders the reader opened; they start closed. A search opens everything
@@ -165,24 +166,36 @@ export function ComponentsBrowser({
           ) : null}
         </Group>
         <Group label='Shared'>
-          <ul className={cn('list-none p-0', FILE_PANEL_LIST_CLASS)}>
-            <SharedRow
-              icon={<Globe aria-hidden size={16} strokeWidth={1.5} />}
-              label='All files'
-              scope='all-files'
-              title='Drag a component here to share it with every file'
-            />
-            <SharedRow
-              icon={<Folder aria-hidden size={16} strokeWidth={1.5} />}
-              label={projectName ?? 'This project'}
-              scope='project'
-              title={
-                projectName
-                  ? `Drag a component here to share it with the files in ${projectName}`
-                  : 'This file is not in a project'
-              }
-            />
-          </ul>
+          {onBrowseLocal ? (
+            <button
+              type='button'
+              aria-haspopup='dialog'
+              className={FILE_PANEL_ROW_CLASS}
+              onClick={onBrowseLocal}
+            >
+              <Folder aria-hidden size={16} strokeWidth={1.5} />
+              Browse local files…
+            </button>
+          ) : (
+            <ul className={cn('list-none p-0', FILE_PANEL_LIST_CLASS)}>
+              <SharedRow
+                icon={<Globe aria-hidden size={16} strokeWidth={1.5} />}
+                label='All files'
+                scope='all-files'
+                title='Drag a component here to share it with every file'
+              />
+              <SharedRow
+                icon={<Folder aria-hidden size={16} strokeWidth={1.5} />}
+                label={projectName ?? 'This project'}
+                scope='project'
+                title={
+                  projectName
+                    ? `Drag a component here to share it with the files in ${projectName}`
+                    : 'This file is not in a project'
+                }
+              />
+            </ul>
+          )}
         </Group>
       </div>
     </div>

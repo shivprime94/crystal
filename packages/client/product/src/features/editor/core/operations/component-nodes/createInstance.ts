@@ -47,6 +47,7 @@ export function createInstanceSync(
   input: CreateInstanceInput,
   context?: {
     readonly graph: SceneGraph;
+    readonly sourceGraph?: SceneGraph;
     readonly selection: Pick<
       ReturnType<typeof useSelectionStore.getState>,
       'setSelection'
@@ -60,7 +61,8 @@ export function createInstanceSync(
 
     // The set may live on another page: an instance names it by id and the
     // component index resolves it from wherever it is.
-    const source = resolveSourceGraph(graph, input.componentSetId);
+    const source =
+      context?.sourceGraph ?? resolveSourceGraph(graph, input.componentSetId);
     const setNode = source.getNode(input.componentSetId);
     if (!setNode || !hasComponent(setNode, 'componentSet')) {
       return {
