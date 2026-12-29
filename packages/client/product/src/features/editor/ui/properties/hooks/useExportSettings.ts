@@ -2,6 +2,8 @@ import { useOptionalCanvasSession } from '@/features/editor/core/workspace/Canva
 import { useMemo } from 'react';
 import type { ExportSetting } from '@repo/engine/nodes';
 import { runExport } from '@/features/editor/core/operations/runExport';
+import { rasterExportSize } from '@/features/editor/core/operations/export/rasterExportSize';
+import { useSceneGraph } from '@/features/editor/core/hooks/useSelectedScene';
 import type { ResolvedSceneTarget } from '@repo/engine/scene';
 import { createSetPropertyIntent } from '@repo/engine/operations';
 import { useEditSelection } from './useEditSelection';
@@ -23,6 +25,7 @@ export function makeDefaultExportSetting(): ExportSetting {
 export function useExportSettings(targets: readonly ResolvedSceneTarget[]) {
   const edit = useEditSelection(targets);
   const canvas = useOptionalCanvasSession();
+  const graph = useSceneGraph();
   const primary = targets[0];
   const node = primary?.node;
 
@@ -43,6 +46,10 @@ export function useExportSettings(targets: readonly ResolvedSceneTarget[]) {
 
   return {
     settings,
+    pixelSize: (setting: ExportSetting) =>
+      graph && targets.length === 1 && primary?.target.kind === 'node'
+        ? rasterExportSize(graph, primary.target.nodeId, setting)
+        : null,
     updateExport: (index: number, patch: Partial<ExportSetting>) => {
       write(shown().map((s, i) => (i === index ? { ...s, ...patch } : s)));
     },

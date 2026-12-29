@@ -1,5 +1,7 @@
 import type { ExportResourceLimits } from '@repo/engine/export';
 
+export const MAX_EXPORT_DIMENSION = 4096;
+
 /**
  * Default resource ceilings applied by every editor-backed export path.
  *
@@ -9,7 +11,7 @@ import type { ExportResourceLimits } from '@repo/engine/export';
  * channel intentionally applies only its encoded-byte ceiling.
  */
 export const DEFAULT_EXPORT_LIMITS: ExportResourceLimits = {
-  maxPixels: 4096 * 4096,
+  maxPixels: MAX_EXPORT_DIMENSION ** 2,
   maxBytes: 256 * 1024 * 1024,
   maxMs: 30_000,
 };

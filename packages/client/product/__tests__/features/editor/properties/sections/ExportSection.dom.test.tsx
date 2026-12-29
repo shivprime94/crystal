@@ -73,6 +73,59 @@ describe('ExportSection', () => {
     expect(screen.queryByLabelText('Suffix')).toBeNull();
   });
 
+  it('sets one proportional raster scale from either pixel dimension', async () => {
+    const { user, readSettings } = await renderRect();
+    await openExport(user);
+    const field = (name: string) =>
+      screen.getByLabelText<HTMLInputElement>(name);
+    expect(field('Export width').value).toBe('100');
+    expect(field('Export height').value).toBe('40');
+    await user.click(field('Export width'));
+    await user.clear(field('Export width'));
+    await user.type(field('Export width'), '110{Enter}');
+    await waitFor(() => expect(readSettings()[0]?.scale).toBe(1.1));
+    expect(field('Scale').value).toBe('1.1');
+    expect(field('Export width').value).toBe('110');
+    expect(field('Export height').value).toBe('44');
+
+    await user.click(screen.getByRole('combobox', { name: 'Export format' }));
+    await user.click(await screen.findByRole('option', { name: 'JPG' }));
+    await user.click(field('Export height'));
+    await user.clear(field('Export height'));
+    await user.type(field('Export height'), '60{Enter}');
+    await waitFor(() =>
+      expect(readSettings()).toEqual([
+        { format: 'jpg', scale: 1.5, suffix: '', contentsOnly: true },
+      ]),
+    );
+    expect(field('Export width').value).toBe('150');
+  });
+
+  it('honors the pixel budget and preserves the rest of an imported preset', async () => {
+    const { user, readSettings, doc } = await renderRect();
+    const preset = {
+      format: 'jpg' as const,
+      scale: 1,
+      suffix: '-hero',
+      limits: { maxPixels: 16000 },
+    };
+    await doc.atomic('Seed settings', () => {
+      doc
+        .getPages()[0]!
+        .sceneGraph.updateComponent('rect', 'exportSettings', {
+          settings: [preset],
+        });
+    });
+    await openExport(user);
+    const width = screen.getByLabelText('Export width');
+    await user.click(width);
+    await user.clear(width);
+    await user.type(width, '1000{Enter}');
+    await waitFor(() =>
+      expect(readSettings()).toEqual([{ ...preset, scale: 2 }]),
+    );
+  });
+
   it('shows every setting a file already holds, removable down to the last', async () => {
     const { user, readSettings, doc } = await renderRect();
     await openExport(user);
@@ -112,5 +165,7 @@ describe('ExportSection', () => {
       expect(readSettings()[0]).toMatchObject({ format: 'svg', scale: 1 }),
     );
     expect(screen.queryByLabelText('Scale')).toBeNull();
+    expect(screen.queryByLabelText('Export width')).toBeNull();
+    expect(screen.queryByLabelText('Export height')).toBeNull();
   });
 });

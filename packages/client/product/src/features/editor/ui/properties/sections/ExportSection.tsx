@@ -22,9 +22,8 @@ export function ExportSection({
 }: {
   selection: PropertyPanelSelection;
 }) {
-  const { settings, updateExport, removeExport, runExport } = useExportSettings(
-    selection.targets,
-  );
+  const { settings, pixelSize, updateExport, removeExport, runExport } =
+    useExportSettings(selection.targets);
   const visibleSettings =
     settings.length > 0 ? settings : [makeDefaultExportSetting()];
   // Video exports one node: with several selected there is no video control.
@@ -39,6 +38,7 @@ export function ExportSection({
           <ExportRow
             key={i}
             setting={setting}
+            size={pixelSize(setting)}
             onUpdate={(patch) => updateExport(i, patch)}
             onRemove={
               visibleSettings.length > 1 ? () => removeExport(i) : undefined
